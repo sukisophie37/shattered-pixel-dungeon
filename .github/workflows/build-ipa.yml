@@ -34,26 +34,6 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path || true
 
-      - name: Workaround missing iphoneos otool
-        run: |
-          set -e
-          REAL_OTOOL="$(xcrun --sdk macosx --find otool 2>/dev/null || true)"
-          if [ -z "$REAL_OTOOL" ] || [ ! -x "$REAL_OTOOL" ]; then
-            REAL_OTOOL="/usr/bin/otool"
-          fi
-          echo "Real otool: $REAL_OTOOL"
-          "$REAL_OTOOL" -h "$REAL_OTOOL" >/dev/null 2>&1 || true
-          mkdir -p "$HOME/bin"
-          cat > "$HOME/bin/otool" <<EOF
-          #!/bin/bash
-          exec "$REAL_OTOOL" "\$@"
-          EOF
-          chmod +x "$HOME/bin/otool"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-          RESOLVED="$(PATH="$HOME/bin:$PATH" xcrun --sdk iphoneos -f otool)"
-          echo "xcrun -sdk iphoneos -f otool => $RESOLVED"
-          test "$RESOLVED" = "$HOME/bin/otool"
-
       - name: Build unsigned IPA
         run: ./gradlew :ios:createIPA -Probovm.iosSkipSigning=true --no-daemon --stacktrace
 
