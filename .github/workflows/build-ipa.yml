@@ -1,0 +1,49 @@
+name: Build iPad IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Show Xcode versions
+        run: |
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          xcodebuild -version || true
+
+      - name: Select Xcode
+        run: |
+          set -e
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)"
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="$(ls -d /Applications/Xcode*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)"
+          fi
+          if [ -n "$XCODE_APP" ]; then
+            echo "Selecting $XCODE_APP"
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path || true
+
+      - name: Build unsigned IPA
+        run: ./gradlew :ios:createIPA -Probovm.iosSkipSigning=true --no-daemon --stacktrace
+
+      - name: List outputs
+        if: always()
+        run: find ios/build -maxdepth 4 \( -name '*.ipa' -o -name '*.app' \) 2>/dev/null | head -20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: shattered-pixel-dungeon-ipa
+          path: ios/build/robovm/*.ipa
+          if-no-files-found: error
